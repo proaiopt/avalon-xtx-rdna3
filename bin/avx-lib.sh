@@ -24,6 +24,9 @@ MODEL_REPO=freriadoc/Qwen4-35B-A3B-Avalon-GGUF
 MAIN_GGUF=Qwen4-35B-A3B-Avalon-IQ4K-00001-of-00003.gguf
 MTP_REPO=ggml-org/Qwen4-35B-A3B-GGUF
 MTP_GGUF=mtp-Qwen4-35B-A3B-Q8_0.gguf
+VISION=yes
+MMPROJ_REPO=unsloth/Qwen4-35B-A3B-GGUF
+MMPROJ=mmproj-F16.gguf
 MODEL_GIB=39
 DISK_GIB=44
 HOST=0.0.0.0
@@ -127,7 +130,7 @@ build_server() {   # llama-server bouwen voor $AMDGPU_TARGETS (zoals de README v
   [ -x "$SERVER_BIN" ]
 }
 
-model_present() { [ -f "$MODEL_DIR/$MAIN_GGUF" ] && [ -f "$MODEL_DIR/$MTP_GGUF" ]; }
+model_present() { [ -f "$MODEL_DIR/$MAIN_GGUF" ] && [ -f "$MODEL_DIR/$MTP_GGUF" ] && { [ "$VISION" != yes ] || [ -f "$MODEL_DIR/$MMPROJ" ]; }; }
 
 model_download() {   # model + MTP-head, hervatbaar, met SHA-256-controle tegen Hugging Face
   install -d -o "$SERVICE_USER" -g "$SERVICE_USER" "$DATA_DIR" "$MODEL_DIR"
@@ -135,7 +138,13 @@ model_download() {   # model + MTP-head, hervatbaar, met SHA-256-controle tegen 
   as_user "$VENV/bin/pip" install -q --upgrade --disable-pip-version-check "huggingface_hub>=0.34" || return 1
   as_user "$VENV/bin/hf" download "$MODEL_REPO" --local-dir "$MODEL_DIR" --exclude '*.jpg' --exclude '*.md' || return 1
   as_user "$VENV/bin/hf" download "$MTP_REPO" "$MTP_GGUF" --local-dir "$MODEL_DIR" || return 1
+  if [ "$VISION" = yes ]; then
+    as_user "$VENV/bin/hf" download "$MMPROJ_REPO" "$MMPROJ" --local-dir "$MODEL_DIR" || return 1
+  fi
   say "SHA-256 van elk bestand controleren"
   as_user "$VENV/bin/python" "$AVX_DIR/bin/avx-verify.py" "$MODEL_REPO" "$MODEL_DIR" || return 1
   as_user "$VENV/bin/python" "$AVX_DIR/bin/avx-verify.py" "$MTP_REPO" "$MODEL_DIR" "$MTP_GGUF" || return 1
+  if [ "$VISION" = yes ]; then
+    as_user "$VENV/bin/python" "$AVX_DIR/bin/avx-verify.py" "$MMPROJ_REPO" "$MODEL_DIR" "$MMPROJ" || return 1
+  fi
 }

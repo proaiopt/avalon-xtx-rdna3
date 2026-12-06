@@ -21,6 +21,11 @@ MODEL_REPO=freriadoc/Qwen4-35B-A3B-Avalon-GGUF
 MAIN_GGUF=Qwen4-35B-A3B-Avalon-IQ4K-00001-of-00003.gguf     # alleen deel 1 opgeven; de rest laadt mee
 MTP_REPO=ggml-org/Qwen4-35B-A3B-GGUF
 MTP_GGUF=mtp-Qwen4-35B-A3B-Q8_0.gguf      # de BF16-head crasht bij laden (release-notes)
+# Afbeeldingen (vision): Unsloth's mmproj-F16 voor Qwen4 (0,9 GB; zoals Avalon het voor Qwen3.8 doet), encoder op de CPU zodat het VRAM bij de expert-cache blijft.
+# Avalon heeft beeldinvoer alleen met Qwen3.8 getest; voor Qwen4 is het niet geprobeerd. Laadt de server er niet mee: VISION=no.
+VISION=yes                                # yes | no
+MMPROJ_REPO=unsloth/Qwen4-35B-A3B-GGUF
+MMPROJ=mmproj-F16.gguf
 MODEL_GIB=39                              # voor de schijfcontrole
 DISK_GIB=44
 
