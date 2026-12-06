@@ -16,7 +16,7 @@ LimitMEMLOCK=infinity
 LimitNOFILE=1048576
 # nooit swappen: de kernel laat de experts staan (zoals Avalon's eigen launcher)
 MemorySwapMax=0
-TimeoutStopSec=120
+TimeoutStopSec=30
 TimeoutStartSec=60
 KillSignal=SIGTERM
 Restart=on-failure
