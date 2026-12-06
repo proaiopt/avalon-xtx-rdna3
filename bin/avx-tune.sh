@@ -5,7 +5,7 @@
 #   avx-tune.sh [--sizes 8k,32k] [--runs 3] [variant ...]
 #
 # Zonder varianten: adapt0 nmax3 shexp graphopt. Groep "rest": grouped mtpwin rowsasync mall shexpown
-# Beschikbaar: adapt0 nmax3 shexp graphopt grouped mtpwin rowsasync mall shexpown bs ctx128k ctx512k
+# Beschikbaar: adapt0 nmax3 shexp graphopt grouped mtpwin rowsasync mall shexpown bs ctx128k ctx256k ubd256 ubd4096
 # Volgorde: base, v1, v2, ..., daarna in omgekeerde volgorde nogmaals (het schuiven van de machine valt zo weg).
 # Elke arm herstart de service (verse engine). Kost per arm ongeveer het laden van het model plus de meting.
 . "$(dirname "$(readlink -f "$0")")/avx-lib.sh"
@@ -14,7 +14,7 @@ need_root
 declare -A V_ENV=( [adapt0]="LLAMA_MTP_ADAPT=0" [shexp]="GGML_CUDA_MOE_SHEXP_STREAM=1" [graphopt]="GGML_CUDA_GRAPH_OPT=1"
   [grouped]="GGML_CUDA_MOE_GROUPED=32" [mtpwin]="LLAMA_MTP_WINDOW=4096" [rowsasync]="LLAMA_MTP_ROWS_ASYNC=1"
   [mall]="GGML_CUDA_MOE_MALL_PREFETCH=1" [shexpown]="GGML_CUDA_MOE_SHEXP_OWN=1" )
-declare -A V_ARGS=( [nmax3]="--spec-draft-n-max 3" [bs]="-bs" [ctx128k]="-c 131072" [ctx512k]="-c 524288" )
+declare -A V_ARGS=( [nmax3]="--spec-draft-n-max 3" [bs]="-bs" [ctx128k]="-c 131072" [ctx256k]="-c 262144" [ubd256]="-ubd 256" [ubd4096]="-ubd 4096" )
 declare -A V_WHY=(
   [adapt0]="MTP-draft altijd vol (n-max) in plaats van token voor token kiezen"
   [nmax3]="draft tot 3 tokens (de maker raadt 2 aan voor Qwen4; adaptief binnen het maximum)"
@@ -27,7 +27,9 @@ declare -A V_WHY=(
   [mall]="decode: weights vooraf in de infinity cache (MALL) lezen terwijl de merge wacht, 40 MiB (alleen HIP, standaard uit)"
   [shexpown]="decode: shared expert door de expert-kernels (maker: +0,6% per stap op RX 7900 XT, standaard uit)"
   [ctx128k]="context 131072 in plaats van 262144: meer VRAM voor expert-cache"
-  [ctx512k]="context 524288 in plaats van 262144 (Qwen4 kan 1.048.576; Avalon test alleen 256k)"
+  [ctx256k]="context 262144 in plaats van de standaard 524288 (de maker test alleen 256k)"
+  [ubd256]="draft-ubatch 256 (README van de maker) in plaats van 1024"
+  [ubd4096]="draft-ubatch 4096 in plaats van 1024"
 )
 
 SIZES=8k,32k; RUNS=3; variants=()
@@ -35,7 +37,7 @@ while [ $# -gt 0 ]; do
   case "$1" in --sizes) SIZES="$2"; shift ;; --runs) RUNS="$2"; shift ;; -*) die "onbekende optie $1" ;; rest) variants+=(grouped mtpwin rowsasync mall shexpown) ;; *) variants+=("$1") ;; esac; shift
 done
 [ ${#variants[@]} -gt 0 ] || variants=(adapt0 nmax3 shexp graphopt)
-for v in "${variants[@]}"; do [ -n "${V_ENV[$v]:-}${V_ARGS[$v]:-}" ] || die "onbekende variant '$v' (kies uit: adapt0 nmax3 shexp graphopt grouped mtpwin rowsasync mall shexpown bs ctx128k ctx512k, of rest)"; done
+for v in "${variants[@]}"; do [ -n "${V_ENV[$v]:-}${V_ARGS[$v]:-}" ] || die "onbekende variant '$v' (kies uit: adapt0 nmax3 shexp graphopt grouped mtpwin rowsasync mall shexpown bs ctx128k ctx256k ubd256 ubd4096, of rest)"; done
 
 dir="$STATE_DIR/tune/$(date +%Y%m%d-%H%M%S)"; install -d "$dir"
 out="$dir/results.jsonl"

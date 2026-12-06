@@ -34,7 +34,7 @@ for card in /sys/class/drm/card*/device; do
   [ -f "$card/vendor" ] && [ "$(cat "$card/vendor")" = 0x1002 ] || continue
   vr=$(cat "$card/mem_info_vram_total" 2>/dev/null)
   ok "$(basename "$(readlink -f "$card")"): VRAM $((${vr:-0} >> 20)) MiB; PCIe $(cat "$card/current_link_speed" 2>/dev/null) x$(cat "$card/current_link_width" 2>/dev/null) (max $(cat "$card/max_link_speed" 2>/dev/null) x$(cat "$card/max_link_width" 2>/dev/null))"
-  [ $(( ${vr:-0} >> 20 )) -ge 19000 ] || warn "minder dan 20 GB VRAM: 256k context met MTP past misschien niet"
+  [ $(( ${vr:-0} >> 20 )) -ge 19000 ] || warn "minder dan 20 GB VRAM: 512k context met MTP past misschien niet"
 done
 
 say "geheugen"

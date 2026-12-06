@@ -33,7 +33,7 @@ DISK_GIB=44
 HOST=0.0.0.0                              # headless LXC: bereikbaar vanaf het LAN
 PORT=8080
 API_KEY=                                  # leeg = geen sleutel
-CONTEXT=262144
+CONTEXT=524288                            # 512k getest: kwaliteit goed tot 405K, snelheid gelijk (Avalon zelf test alleen 256k)
 BATCH=32768
 UBATCH=32768
 KV_K=q8_0
