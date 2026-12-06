@@ -72,7 +72,7 @@ if [ -d "$AVX_DIR/.git" ] && [ $DRY -eq 0 ]; then
   if [ "$before" != "$(git -C "$AVX_DIR" rev-parse HEAD)" ] && [ -z "${AVX_REEXEC:-}" ]; then
     say "overlay veranderd: verder met de nieuwe versie van dit script"
     args=(--no-tools); [ $AUTO -eq 1 ] && args+=(--auto); [ $FORCE -eq 1 ] && args+=(--force); [ -n "$REF" ] && args+=(--ref "$REF")
-    AVX_REEXEC=1 exec "$AVX_DIR/bin/avx-update.sh" "${args[@]}"
+    AVX_REEXEC=1 exec bash "$AVX_DIR/bin/avx-update.sh" "${args[@]}"
   fi
 fi
 

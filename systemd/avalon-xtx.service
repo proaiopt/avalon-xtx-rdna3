@@ -10,7 +10,7 @@ Group=avalon
 SupplementaryGroups=render video
 Environment=AVX_CONF=/etc/avalon-xtx-rdna3/avx.conf
 WorkingDirectory=/opt/ai/Avalon-data
-ExecStart=/opt/ai/avalon-xtx-rdna3/bin/avx-serve.sh
+ExecStart=/bin/bash /opt/ai/avalon-xtx-rdna3/bin/avx-serve.sh
 # de engine page-lockt tientallen GB voor de GPU
 LimitMEMLOCK=infinity
 LimitNOFILE=1048576

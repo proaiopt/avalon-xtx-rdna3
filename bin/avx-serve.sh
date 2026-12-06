@@ -6,6 +6,7 @@ cd "$MODEL_DIR" || exit 1
 TUNE_ARGS=""
 [ -f /run/avx-tune.env ] && . /run/avx-tune.env
 export GGML_CUDA_MOE_CACHE_MIN_EXPERT_KB="${GGML_CUDA_MOE_CACHE_MIN_EXPERT_KB:-$MOE_CACHE_MIN_EXPERT_KB}"
+export GGML_CUDA_MOE_SHEXP_STREAM="${GGML_CUDA_MOE_SHEXP_STREAM:-$MOE_SHEXP_STREAM}"
 args=(-m "$MAIN_GGUF" -c "$CONTEXT" -b "$BATCH" -ub "$UBATCH" -fa on -ctk "$KV_K" -ctv "$KV_V" --jinja --parallel 1
       -md "$MTP_GGUF" --spec-type draft-mtp --spec-draft-n-max "$SPEC_DRAFT_N_MAX" -ubd "$UBATCH_DRAFT" -ctkd q8_0 -ctvd q8_0
       --host "$HOST" --port "$PORT")

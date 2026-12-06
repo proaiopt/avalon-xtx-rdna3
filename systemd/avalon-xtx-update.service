@@ -5,5 +5,5 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/opt/ai/avalon-xtx-rdna3/bin/avx-update.sh --auto
+ExecStart=/bin/bash /opt/ai/avalon-xtx-rdna3/bin/avx-update.sh --auto
 TimeoutStartSec=3h
