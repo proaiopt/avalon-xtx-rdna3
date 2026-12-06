@@ -19,7 +19,7 @@ rn=$(ls /dev/dri/renderD* 2>/dev/null | head -1)
 if id "$SERVICE_USER" >/dev/null 2>&1; then
   for d in /dev/kfd $rn; do
     [ -e "$d" ] || continue
-    if runuser -u "$SERVICE_USER" -- test -r "$d" -a -w "$d" 2>/dev/null; then ok "$SERVICE_USER kan $d openen"
+    if runuser -u "$SERVICE_USER" -- sh -c ': 1<>"$1"' _ "$d" 2>/dev/null; then ok "$SERVICE_USER kan $d openen"
     else bad "$SERVICE_USER kan $d niet openen: gid van het device ($(stat -c %g "$d")) moet render/video in de container zijn"; fi
   done
 fi
