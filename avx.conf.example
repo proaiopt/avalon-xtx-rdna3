@@ -41,7 +41,7 @@ KV_V=q4_0
 SPEC_DRAFT_N_MAX=2                        # Qwen4's MTP-head: 2 draft-tokens is het best (release-notes)
 UBATCH_DRAFT=1024
 MOE_CACHE_MIN_EXPERT_KB=256               # env GGML_CUDA_MOE_CACHE_MIN_EXPERT_KB (Avalon's install.sh zet 256 voor Qwen4)
-MOE_SHEXP_STREAM=1                        # env GGML_CUDA_MOE_SHEXP_STREAM: shared expert op een tweede stream (gemeten +4 tot 5% decode, prompt gelijk; 0 = uit)
+MOE_SHEXP_STREAM=1                        # env GGML_CUDA_MOE_SHEXP_STREAM: shared expert op een tweede stream (standaard aan: gemeten +4 tot 5% decode, maar 1x een hang van 4 min gezien; 0 = uit)
 EXTRA_ARGS=""                             # extra llama-server-opties, bv. "-c 131072"
 
 # --- build -------------------------------------------------------------------------------------------
