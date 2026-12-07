@@ -51,7 +51,7 @@ say "opslag"
 dd=$DATA_DIR; while [ ! -d "$dd" ] && [ "$dd" != / ]; do dd=$(dirname "$dd"); done   # de map bestaat misschien nog niet
 ok "$DATA_DIR op: $(findmnt -no FSTYPE,SOURCE -T "$dd" 2>/dev/null)"
 have=$(du -sk "$MODEL_DIR" 2>/dev/null | cut -f1); have=${have:-0}
-avail=$(( ($(df -Pk "$DATA_DIR" | awk 'NR==2{print $4}') + have) / 1048576 ))
+avail=$(( ($(df -Pk "$dd" | awk 'NR==2{print $4}') + have) / 1048576 ))
 [ "$avail" -ge "$DISK_GIB" ] && ok "vrij voor het model: $avail GiB (nodig ~$DISK_GIB)" || bad "$avail GiB vrij: het model heeft ~$DISK_GIB GiB nodig"
 
 say "software"
