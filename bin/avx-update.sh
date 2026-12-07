@@ -27,7 +27,8 @@ flock -n 9 || die "er draait al een update"
 LOG="$LOG_DIR/update-$(date +%Y%m%d-%H%M%S).log"
 exec > >(tee -a "$LOG" 9>&-) 2>&1
 STATUS="$STATE_DIR/last-update.json"
-status() { printf '{"time":"%s","result":"%s","detail":"%s","log":"%s"}\n' "$(date -Is)" "$1" "${2//\"/\'}" "$LOG" > "$STATUS"; }
+status() { local d=${2//\\/ }; d=${d//\"/\'}; d=${d//$'\n'/ }; d=${d//$'\r'/ }; d=${d//$'\t'/ }
+  printf '{"time":"%s","result":"%s","detail":"%s","log":"%s"}\n' "$(date -Is)" "$1" "$d" "$LOG" > "$STATUS"; }
 [ -d "$AVALON_DIR/.git" ] || die "$AVALON_DIR is geen clone: eerst avx-bootstrap.sh"
 
 BACKUP="$STATE_DIR/prev"

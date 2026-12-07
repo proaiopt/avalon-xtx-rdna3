@@ -42,14 +42,14 @@ mt=$(awk '/MemTotal/{print int($2/1048576)}' /proc/meminfo); ma=$(awk '/MemAvail
 ok "MemTotal ${mt} GiB, MemAvailable ${ma} GiB (lxcfs-waarden)"
 [ "$mt" -ge 14 ] || bad "$mt GiB RAM: te weinig voor Qwen4-35B-A3B (experts + embeddingtabel, ~36 GB, staan in RAM)"
 [ "$mt" -ge 56 ] || warn "$mt GiB RAM: Qwen4 is alleen met 64 GB gemeten; daaronder wordt er van schijf herlezen"
-ml1=$(awk '/Max locked memory/{print $5}' /proc/1/limits 2>/dev/null)
-if [ "$ml1" = unlimited ]; then ok "memlock (container-init): unlimited"
-else bad "memlock van de container = ${ml1:-?}: zet op de Proxmox-host 'lxc.prlimit.memlock: unlimited' in /etc/pve/lxc/<CTID>.conf en herstart de container (host/set-memlock.sh)"; fi
+ml1=$(awk '/Max locked memory/{print $4}' /proc/1/limits 2>/dev/null); ml2=$(awk '/Max locked memory/{print $5}' /proc/1/limits 2>/dev/null)
+if [ "$ml1" = unlimited ] && [ "$ml2" = unlimited ]; then ok "memlock (container-init): unlimited"
+else bad "memlock van de container = ${ml1:-?}/${ml2:-?} (soft/hard): zet op de Proxmox-host 'lxc.prlimit.memlock: unlimited' in /etc/pve/lxc/<CTID>.conf en herstart de container (host/set-memlock.sh)"; fi
 sw=$(awk '/SwapTotal/{print int($2/1048576)}' /proc/meminfo); [ "$sw" -eq 0 ] && ok "geen swap" || warn "swap ${sw} GiB: zet swap: 0 voor de LXC"
 
 say "opslag"
-mkdir -p "$DATA_DIR" 2>/dev/null
-ok "$DATA_DIR op: $(findmnt -no FSTYPE,SOURCE -T "$DATA_DIR" 2>/dev/null)"
+dd=$DATA_DIR; while [ ! -d "$dd" ] && [ "$dd" != / ]; do dd=$(dirname "$dd"); done   # de map bestaat misschien nog niet
+ok "$DATA_DIR op: $(findmnt -no FSTYPE,SOURCE -T "$dd" 2>/dev/null)"
 have=$(du -sk "$MODEL_DIR" 2>/dev/null | cut -f1); have=${have:-0}
 avail=$(( ($(df -Pk "$DATA_DIR" | awk 'NR==2{print $4}') + have) / 1048576 ))
 [ "$avail" -ge "$DISK_GIB" ] && ok "vrij voor het model: $avail GiB (nodig ~$DISK_GIB)" || bad "$avail GiB vrij: het model heeft ~$DISK_GIB GiB nodig"
