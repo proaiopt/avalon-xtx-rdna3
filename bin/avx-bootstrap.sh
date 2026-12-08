@@ -13,8 +13,9 @@ NO_START=0; SKIP_CHECK=0
 for a in "$@"; do case "$a" in --no-start) NO_START=1 ;; --skip-check) SKIP_CHECK=1 ;; *) die "onbekende optie $a" ;; esac; done
 
 install -d -m 0755 "/etc/$AVX_NAME" "$LOG_DIR" "$STATE_DIR"
+conf_create
+conf_migrate; [ "$CONF_CHANGED" = 1 ] && exec bash "$0" "$@"   # nieuwe schema: opnieuw starten met de schone avx.conf
 exec > >(tee -a "$LOG_DIR/bootstrap-$(date +%Y%m%d-%H%M%S).log") 2>&1
-[ -f "$AVX_CONF" ] || { cp "$AVX_SELF_DIR/avx.conf.example" "$AVX_CONF"; warn "nieuw: $AVX_CONF (standaardwaarden; pas aan en draai opnieuw als je wilt)"; }
 
 if [ "$AVX_SELF_DIR" != "$AVX_DIR" ]; then   # overlay op zijn vaste plek
   say "overlay -> $AVX_DIR"
@@ -25,7 +26,7 @@ chmod +x "$AVX_DIR"/bin/* "$AVX_DIR"/host/*.sh 2>/dev/null
 [ -d "$AVX_DIR/.git" ] && git -C "$AVX_DIR" config core.fileMode false
 
 say "1/6 toolchain"
-"$AVX_DIR/bin/avx-tools.sh" || die "avx-tools mislukte"
+bash "$AVX_DIR/bin/avx-tools.sh" || die "avx-tools mislukte"
 
 say "2/6 gebruiker $SERVICE_USER"
 getent group render >/dev/null || groupadd -r render
@@ -46,7 +47,7 @@ printf '%s\n' "vm.compaction_proactiveness = 0" "vm.watermark_boost_factor = 0" 
 sysctl -q -p /etc/sysctl.d/99-avalon-mem.conf >/dev/null 2>&1 && ok "kernel-geheugeninstellingen gezet" \
   || warn "kernel-geheugeninstellingen (vm.*) niet te schrijven in de LXC: dat zijn hostinstellingen; Avalon werkt ook zonder"
 
-[ $SKIP_CHECK -eq 1 ] || { say "controle"; "$AVX_DIR/bin/avx-check.sh" || die "los eerst de problemen hierboven op (of --skip-check)"; }
+[ $SKIP_CHECK -eq 1 ] || { say "controle"; bash "$AVX_DIR/bin/avx-check.sh" || die "los eerst de problemen hierboven op (of --skip-check)"; }
 
 STOPPED=()
 for c in $CONFLICTS; do   # RAM/GPU vrijmaken: een andere variant mag niet tegelijk draaien
@@ -83,18 +84,10 @@ say "5/6 model ($MODEL_REPO, ~$MODEL_GIB GiB; hervatbaar)"
 if model_present && [ -s "$MODEL_DIR/.avx-verified" ]; then ok "model staat er al ($MODEL_DIR)"
 else model_download || die "model downloaden/controleren mislukte (opnieuw draaien gaat verder waar het stopte)"; fi
 chown -R "$SERVICE_USER:$SERVICE_USER" "$DATA_DIR"
+cleanup_superseded
 
 say "6/6 service"
-unit=/etc/systemd/system/$SERVICE
-sed -e "s#^User=.*#User=$SERVICE_USER#; s#^Group=.*#Group=$SERVICE_USER#; s#^WorkingDirectory=.*#WorkingDirectory=$MODEL_DIR#" \
-    -e "s#/opt/ai/avalon-xtx-rdna3/bin/#$AVX_DIR/bin/#; s#^Environment=AVX_CONF=.*#Environment=AVX_CONF=$AVX_CONF#" \
-    -e "s#^Description=.*#Description=Avalon + Qwen4-35B-A3B op RX 7900 XTX ($AVX_NAME)#" \
-    "$AVX_DIR/systemd/avalon-xtx.service" > "$unit"
-for c in $CONFLICTS; do sed -i "/^\[Unit\]/a Conflicts=$c.service" "$unit"; done
-sed -e "s#/opt/ai/avalon-xtx-rdna3/bin/#$AVX_DIR/bin/#" "$AVX_DIR/systemd/avalon-xtx-update.service" > "/etc/systemd/system/$AVX_NAME-update.service"
-cp "$AVX_DIR/systemd/avalon-xtx-update.timer" "/etc/systemd/system/$AVX_NAME-update.timer"
-chmod 0644 "$unit" "/etc/systemd/system/$AVX_NAME-update."*
-systemctl daemon-reload
+install_units
 for c in $CONFLICTS; do   # een andere variant op dezelfde GPU: niet meer automatisch starten (blijft geïnstalleerd)
   if systemctl is-enabled -q "$c.service" 2>/dev/null || systemctl is-active -q "$c.service" 2>/dev/null; then
     systemctl disable -q --now "$c.service"; warn "$c.service gestopt en uit autostart (terug: systemctl disable --now $SERVICE && systemctl enable --now $c.service)"
@@ -103,12 +96,7 @@ done
 systemctl enable -q "$SERVICE"
 git_a tag -f "avx-good-$(date +%Y%m%d-%H%M)" "$target" >/dev/null 2>&1 || true
 echo "$target" > "$STATE_DIR/good"
-cmds=()
-for f in "$AVX_DIR"/bin/avx-*.sh; do
-  n=$(basename "$f" .sh); case "$n" in avx-lib|avx-serve) continue ;; esac
-  ln -sf "$f" "/usr/local/bin/$CMD_PREFIX-${n#avx-}"; cmds+=("$CMD_PREFIX-${n#avx-}")
-done
-ok "commando's in /usr/local/bin: ${cmds[*]}"
+install_cmds
 if [ $NO_START -eq 1 ]; then ok "klaar (niet gestart): systemctl start $SERVICE"; exit 0; fi
 
 systemctl restart "$SERVICE"

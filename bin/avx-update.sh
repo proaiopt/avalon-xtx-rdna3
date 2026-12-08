@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# avalon-xtx: Avalon bijwerken (nieuwe commit van UPSTREAM_REF), opnieuw bouwen, testen, bij falen automatische rollback.
+# avalon-xtx: ALLES bijwerken met één commando (avx-update): overlay, instellingen, Avalon (nieuwste commit van UPSTREAM_REF),
+# modelbestanden, systemd-units en commando's. Bij een nieuwe build: testen, bij falen automatische rollback.
 #
-#   1. toolchain bijwerken (avx-tools)      5. bouwen
-#   2. overlay bijwerken (git pull)         6. starten + rooktest
-#   3. upstream fetch                       7. gelukt: tag avx-good-*   mislukt: rollback naar de vorige binary
-#   4. backup van build/bin, service stop
+#   1. toolchain bijwerken (avx-tools)      6. modelbestanden: wat ontbreekt wordt gedownload, oude bestanden opgeruimd
+#   2. overlay bijwerken (git pull)         7. units en commando's opnieuw zetten
+#   3. avx.conf: eigen keuzes blijven,      8. bouwen (alleen bij een nieuwe commit; backup van build/bin)
+#      beheerde waarden volgen de standaard 9. service herstarten + rooktest (alleen als er iets veranderde)
+#   4. upstream fetch                      10. gelukt: tag avx-good-*   mislukt: rollback naar de vorige binary
 #
 # Opties: --auto (vanuit de timer), --force (ook zonder nieuwe commit), --ref <tag|branch|commit> (eenmalig een andere
 #         ref bouwen; vast zetten kan met UPSTREAM_REF in avx.conf), --no-tools, --rollback, --dry-run
@@ -54,13 +56,19 @@ do_rollback() {   # terug naar $BACKUP (commit + binaries)
   start_and_test
 }
 
+reexec() {   # opnieuw starten met de nieuwe overlay of avx.conf (het lopende script kent de nieuwe waarden niet)
+  local args=(--no-tools); [ $AUTO -eq 1 ] && args+=(--auto); [ $FORCE -eq 1 ] && args+=(--force); [ -n "$REF" ] && args+=(--ref "$REF")
+  exec 9>&-   # het slot loslaten: het nieuwe proces neemt het zelf weer
+  AVX_REEXEC=1 exec bash "$AVX_DIR/bin/avx-update.sh" "${args[@]}"
+}
+
 if [ $ROLLBACK -eq 1 ]; then
   was_active=1
   do_rollback && { status rolled-back "handmatig"; ok "teruggezet"; exit 0; } || { status rollback-failed "handmatig"; exit 5; }
 fi
 
 if [ $TOOLS -eq 1 ] && [ "$UPGRADE_OS_PACKAGES" = yes ] && [ $DRY -eq 0 ]; then
-  say "toolchain"; "$AVX_DIR/bin/avx-tools.sh" || warn "avx-tools gaf een fout (update gaat door)"
+  say "toolchain"; bash "$AVX_DIR/bin/avx-tools.sh" || warn "avx-tools gaf een fout (update gaat door)"
 fi
 
 if [ -d "$AVX_DIR/.git" ] && [ $DRY -eq 0 ]; then
@@ -70,11 +78,19 @@ if [ -d "$AVX_DIR/.git" ] && [ $DRY -eq 0 ]; then
   git -C "$AVX_DIR" pull -q --ff-only && ok "overlay: $(git -C "$AVX_DIR" log -1 --format='%h %s')" \
     || warn "overlay: git pull --ff-only lukte niet (lokale wijzigingen?) - ga verder met wat er staat"
   chmod +x "$AVX_DIR"/bin/* 2>/dev/null
-  if [ "$before" != "$(git -C "$AVX_DIR" rev-parse HEAD)" ] && [ -z "${AVX_REEXEC:-}" ]; then
-    say "overlay veranderd: verder met de nieuwe versie van dit script"
-    args=(--no-tools); [ $AUTO -eq 1 ] && args+=(--auto); [ $FORCE -eq 1 ] && args+=(--force); [ -n "$REF" ] && args+=(--ref "$REF")
-    AVX_REEXEC=1 exec bash "$AVX_DIR/bin/avx-update.sh" "${args[@]}"
+  after=$(git -C "$AVX_DIR" rev-parse HEAD)
+  if [ "$before" != "$after" ]; then
+    # veranderde er iets aan wat de server bepaalt (standaardwaarden, startopdracht, units)? dan herstart + test aan het eind
+    changed=$(git -C "$AVX_DIR" diff --name-only "$before" "$after")
+    if printf '%s\n' "$changed" | grep -qE '^(bin/avx-(lib|serve)\.sh|systemd/|variant\.env)'; then export AVX_APPLY=1; fi
+    if [ -z "${AVX_REEXEC:-}" ]; then say "overlay veranderd: verder met de nieuwe versie van dit script"; reexec; fi
   fi
+fi
+
+if [ $DRY -eq 0 ]; then
+  conf_create
+  conf_migrate
+  if [ "$CONF_CHANGED" = 1 ]; then export AVX_APPLY=1; say "verder met de nieuwe instellingen"; reexec; fi
 fi
 
 say "upstream ophalen"
@@ -83,37 +99,61 @@ want=${REF:-$UPSTREAM_REF}
 target=$(git_a rev-parse -q --verify "origin/$want^{commit}" 2>/dev/null || git_a rev-parse -q --verify "$want^{commit}") || die "onbekende ref $want"
 last=$(cat "$STATE_DIR/good" 2>/dev/null || true)
 ok "upstream ($want): $(git_a log -1 --format='%h %cs %s' "$target")"
-if [ $FORCE -eq 0 ] && [ "$last" = "$target" ]; then ok "niets nieuw"; status up-to-date ""; exit 0; fi
-cur=$(git_a rev-parse HEAD 2>/dev/null || true)
-[ -n "$cur" ] && git_a --no-pager log --format='   %h %s' "$cur..$target" 2>/dev/null | head -40
+BUILD=1; [ $FORCE -eq 0 ] && [ "$last" = "$target" ] && BUILD=0
+if [ $BUILD -eq 1 ]; then
+  cur=$(git_a rev-parse HEAD 2>/dev/null || true)
+  [ -n "$cur" ] && git_a --no-pager log --format='   %h %s' "$cur..$target" 2>/dev/null | head -40
+else ok "Avalon is al de nieuwste commit"; fi
 [ $DRY -eq 1 ] && exit 0
 
-say "backup"
-rm -rf "$BACKUP"; install -d "$BACKUP"
-git_a rev-parse HEAD > "$BACKUP/commit"
-[ -d "$AVALON_DIR/build/bin" ] && rsync -a "$AVALON_DIR/build/bin"/ "$BACKUP/bin"/
-ok "vorige stand: $(cut -c1-9 "$BACKUP/commit") (+ build/bin)"
+# modelbestanden en units/commando's: bij elke update (kost niets als alles er al is)
+MODEL_CHANGED=0
+ensure_model || { status failed "model downloaden/controleren mislukte"; die "model downloaden/controleren mislukte (opnieuw draaien gaat verder waar het stopte)"; }
+cleanup_superseded
+install_units
+install_cmds
 
-say "bouwen (service gestopt: de binary wordt vervangen)"
-systemctl stop "$SERVICE" 2>/dev/null
-git_a checkout -q -f --detach "$target" || die "checkout mislukte"
-if ! build_server; then
-  warn "bouwen mislukte"
-  do_rollback && { status rolled-back "bouwen mislukte op $target"; exit 4; }
-  status rollback-failed "bouwen mislukte op $target"; exit 5
-fi
-echo "$target" > "$STATE_DIR/built-commit"
+BUILT=0
+if [ $BUILD -eq 1 ]; then
+  say "backup"
+  rm -rf "$BACKUP"; install -d "$BACKUP"
+  git_a rev-parse HEAD > "$BACKUP/commit"
+  [ -d "$AVALON_DIR/build/bin" ] && rsync -a "$AVALON_DIR/build/bin"/ "$BACKUP/bin"/
+  ok "vorige stand: $(cut -c1-9 "$BACKUP/commit") (+ build/bin)"
 
-if [ $was_active -eq 1 ] || [ $AUTO -eq 1 ]; then
-  if ! start_and_test; then
-    do_rollback && { status rolled-back "rooktest mislukte op $target"; exit 4; }
-    status rollback-failed "rooktest mislukte op $target"; exit 5
+  say "bouwen (service gestopt: de binary wordt vervangen)"
+  systemctl stop "$SERVICE" 2>/dev/null
+  git_a checkout -q -f --detach "$target" || die "checkout mislukte"
+  if ! build_server; then
+    warn "bouwen mislukte"
+    do_rollback && { status rolled-back "bouwen mislukte op $target"; exit 4; }
+    status rollback-failed "bouwen mislukte op $target"; exit 5
   fi
+  echo "$target" > "$STATE_DIR/built-commit"
+  BUILT=1
 fi
 
-tag="avx-good-$(date +%Y%m%d-%H%M)"
-git_a tag -f "$tag" "$target" >/dev/null
-git_a tag -l 'avx-good-*' --sort=-creatordate | tail -n +$((KEEP_GOOD_TAGS + 1)) | while read -r t; do git_a tag -d "$t" >/dev/null; done
-echo "$target" > "$STATE_DIR/good"
+if [ $BUILT -eq 1 ] || [ "${AVX_APPLY:-0}" = 1 ] || [ "$MODEL_CHANGED" = 1 ]; then
+  was_active=1   # na afloop moet de service draaien
+  systemctl enable -q "$SERVICE" 2>/dev/null
+  if ! start_and_test; then
+    if [ $BUILT -eq 1 ]; then
+      do_rollback && { status rolled-back "rooktest mislukte op $target"; exit 4; }
+      status rollback-failed "rooktest mislukte op $target"; exit 5
+    fi
+    status failed "start/rooktest mislukte (instellingen of modelbestanden)"
+    die "de service startte niet: journalctl -u $SERVICE -n 80 --no-pager  (avx.conf-backup: $AVX_CONF.bak-*)"
+  fi
+else
+  ok "niets veranderd: de service blijft zoals hij was"
+fi
+
+if [ $BUILT -eq 1 ]; then
+  tag="avx-good-$(date +%Y%m%d-%H%M)"
+  git_a tag -f "$tag" "$target" >/dev/null
+  git_a tag -l 'avx-good-*' --sort=-creatordate | tail -n +$((KEEP_GOOD_TAGS + 1)) | while read -r t; do git_a tag -d "$t" >/dev/null; done
+  echo "$target" > "$STATE_DIR/good"
+  ok "bijgewerkt: $tag"
+fi
 status ok "$(git_a log -1 --format='%h' "$target") ($want)"
-ok "bijgewerkt: $tag"
+ok "klaar: $(git_a log -1 --format='%h %cs %s' "$target")"

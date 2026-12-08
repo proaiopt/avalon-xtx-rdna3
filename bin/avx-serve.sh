@@ -6,9 +6,11 @@ export GGML_CUDA_MOE_CACHE_MIN_EXPERT_KB="${GGML_CUDA_MOE_CACHE_MIN_EXPERT_KB:-$
 args=(-m "$MAIN_GGUF" -c "$CONTEXT" -b "$BATCH" -ub "$UBATCH" -fa on -ctk "$KV_K" -ctv "$KV_V" --jinja --parallel 1
       -md "$MTP_GGUF" --spec-type draft-mtp --spec-draft-n-max "$SPEC_DRAFT_N_MAX" -ubd "$UBATCH_DRAFT" -ctkd q8_0 -ctvd q8_0
       --host "$HOST" --port "$PORT")
-if [ "$DRAFT_VOCAB" != full ]; then   # de MTP-head heeft geen eigen LM-head: de woordenlijst snijdt die van het hoofdmodel bij het laden
-  [ -f "$AVALON_DIR/data/draft-vocab/$DRAFT_VOCAB.bin" ] || { echo "DRAFT_VOCAB=$DRAFT_VOCAB: $AVALON_DIR/data/draft-vocab/$DRAFT_VOCAB.bin bestaat niet (avx-update of DRAFT_VOCAB=full)" >&2; exit 1; }
-  args+=(--spec-draft-vocab "$AVALON_DIR/data/draft-vocab/$DRAFT_VOCAB.bin")
+vocab=$DRAFT_VOCAB; [ "$vocab" = auto ] && vocab=$(draft_vocab_auto)   # auto = Avalon's eigen keuze (zonder locale: en-fr)
+echo "MTP draft vocabulary: $vocab" >&2
+if [ "$vocab" != full ]; then   # de MTP-head heeft geen eigen LM-head: de woordenlijst snijdt die van het hoofdmodel bij het laden
+  [ -f "$AVALON_DIR/data/draft-vocab/$vocab.bin" ] || { echo "DRAFT_VOCAB=$vocab: $AVALON_DIR/data/draft-vocab/$vocab.bin bestaat niet (draai avx-update, of zet DRAFT_VOCAB=full)" >&2; exit 1; }
+  args+=(--spec-draft-vocab "$AVALON_DIR/data/draft-vocab/$vocab.bin")
 fi
 [ "$VISION" = yes ] && [ -f "$MMPROJ" ] && args+=(--mmproj "$MMPROJ" --no-mmproj-offload)
 [ -n "$API_KEY" ] && args+=(--api-key "$API_KEY")

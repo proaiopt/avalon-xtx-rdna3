@@ -1,4 +1,6 @@
-# avalon-xtx-rdna3 - instellingen. Wordt bij de eerste installatie gekopieerd naar /etc/avalon-xtx-rdna3/avx.conf.
+# avalon-xtx-rdna3 - instellingen. Bij de eerste installatie komt dit bestand UITGECOMMENTARIEERD in /etc/avalon-xtx-rdna3/avx.conf:
+# alles staat dan op de standaardwaarden (bin/avx-lib.sh) en volgt automatisch de overlay en Avalon (avx-update).
+# Haal alleen de # weg voor wat je zelf wilt veranderen (bv. CONTEXT, API_KEY, UPSTREAM_REF om een tag vast te zetten).
 # Avalon (freriadoc/Avalon, snelle llama.cpp-fork) met Qwen4-35B-A3B op een RX 7900 XTX (gfx1100), ROCm 10.2.0 (tarball).
 # Eigen map, eigen build, eigen service (avalon-xtx-rdna3), dezelfde poort als de Strata-varianten. Er draait er altijd maar één.
 # Shell-syntax (wordt ge-"source"d door de scripts). Alles hier heeft een werkende standaardwaarde.
@@ -40,7 +42,7 @@ KV_K=q8_0
 KV_V=q4_0
 SPEC_DRAFT_N_MAX=2                        # Qwen4's MTP-head: 2 draft-tokens is het best (release-notes)
 UBATCH_DRAFT=1024
-DRAFT_VOCAB=en-fr                         # woordenlijst van de MTP-draft: en-fr (standaard van Avalon) | en | fr | latin | cjk | cyrillic | arabic | full
+DRAFT_VOCAB=auto                          # woordenlijst van de MTP-draft: auto (Avalon's keuze uit de talen van de computer; zonder locale: en-fr) | en-fr | en | fr | latin | cjk | cyrillic | arabic | full
 MOE_CACHE_MIN_EXPERT_KB=256               # env GGML_CUDA_MOE_CACHE_MIN_EXPERT_KB (Avalon's install.sh zet 256 voor Qwen4)
 EXTRA_ARGS=""                             # extra llama-server-opties, bv. "-c 131072"
 
