@@ -13,14 +13,14 @@ AMDGPU_TARGETS=gfx1100
 
 # --- upstream ----------------------------------------------------------------------------------------
 UPSTREAM_URL=https://github.com/freriadoc/Avalon.git
-UPSTREAM_REF=qwen4-fixes-2026-12-05       # tag, branch of commit. "main" = altijd de nieuwste (avx-update haalt die dan binnen)
+UPSTREAM_REF=main                         # branch, tag of commit. "main" = altijd de nieuwste (avx-update haalt die binnen). Vast zetten kan met een tag, bv. qwen4-fixes-2026-12-05
 KEEP_GOOD_TAGS=10                         # zoveel avx-good-* tags (rollback-punten) blijven bewaard
 
 # --- model: Qwen4-35B-A3B (Avalon-quantisatie IQ4_K/IQ5_K, 3 delen) + ggml-org's Q8_0 MTP-head ---------------------
 MODEL_REPO=freriadoc/Qwen4-35B-A3B-Avalon-GGUF
 MAIN_GGUF=Qwen4-35B-A3B-Avalon-IQ4K-00001-of-00003.gguf     # alleen deel 1 opgeven; de rest laadt mee
-MTP_REPO=ggml-org/Qwen4-35B-A3B-GGUF
-MTP_GGUF=mtp-Qwen4-35B-A3B-Q8_0.gguf      # de BF16-head crasht bij laden (release-notes)
+MTP_REPO=freriadoc/Qwen4-35B-A3B-Avalon-GGUF
+MTP_GGUF=MTP/mtp-Qwen4-35B-A3B-shared-Q8_0.gguf   # Avalon's eigen Q8_0-head (zonder eigen LM-head; staat in de modelrepo)
 # Afbeeldingen (vision): Unsloth's mmproj-F16 voor Qwen4 (0,9 GB; zoals Avalon het voor Qwen3.8 doet), encoder op de CPU zodat het VRAM bij de expert-cache blijft.
 # Avalon test beeldinvoer alleen met Qwen3.8. De server laadt de mmproj met Qwen4 wel (te zien in het log); een afbeelding sturen is niet getest.
 # Werkt het niet of wil je het niet: VISION=no.
@@ -41,6 +41,7 @@ KV_K=q8_0
 KV_V=q4_0
 SPEC_DRAFT_N_MAX=2                        # Qwen4's MTP-head: 2 draft-tokens is het best (release-notes)
 UBATCH_DRAFT=1024
+DRAFT_VOCAB=en-fr                         # woordenlijst van de MTP-draft: en-fr (standaard van Avalon) | en | fr | latin | cjk | cyrillic | arabic | full
 MOE_CACHE_MIN_EXPERT_KB=256               # env GGML_CUDA_MOE_CACHE_MIN_EXPERT_KB (Avalon's install.sh zet 256 voor Qwen4)
 EXTRA_ARGS=""                             # extra llama-server-opties, bv. "-c 131072"
 

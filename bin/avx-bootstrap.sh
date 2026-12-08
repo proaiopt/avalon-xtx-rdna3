@@ -113,7 +113,7 @@ if [ $NO_START -eq 1 ]; then ok "klaar (niet gestart): systemctl start $SERVICE"
 
 systemctl restart "$SERVICE"
 say "model laden (volg mee: journalctl -fu $SERVICE)"
-wait_loaded "$UPDATE_SMOKE_TIMEOUT" || die "het model laadde niet binnen ${UPDATE_SMOKE_TIMEOUT}s: journalctl -u $SERVICE -n 200 (past de release-tag niet bij Qwen4? zet UPSTREAM_REF=main in $AVX_CONF en draai avx-bootstrap opnieuw)"
+wait_loaded "$UPDATE_SMOKE_TIMEOUT" || die "het model laadde niet binnen ${UPDATE_SMOKE_TIMEOUT}s: journalctl -u $SERVICE -n 200 (past de nieuwste main niet bij Qwen4? zet UPSTREAM_REF=qwen4-fixes-2026-12-05 in $AVX_CONF en draai avx-bootstrap opnieuw)"
 smoke_test && ok "rooktest: antwoord bevat 'Paris'" || die "rooktest mislukte"
 STOPPED=()   # gelukt: de andere variant blijft uit
 ip=$(hostname -I 2>/dev/null | awk '{print $1}')
